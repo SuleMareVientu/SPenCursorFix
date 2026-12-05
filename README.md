@@ -1,28 +1,32 @@
-# S Pen Cursor Fix
+# S Pen Cursor & Palm Rejection Fix
 
-Fixes the stylus hover pointer on LineageOS and AOSP tablets (Android 16 / LineageOS 23.x). Replaces the desktop mouse arrow with a density-scaled circular dot while keeping mouse, trackpad, and touch input completely stock.
+Fixes the stylus hover pointer and S Pen + palm multi-touch handling on LineageOS / AOSP Galaxy Tab S8 tablets (Android 16 / LineageOS 23.x). Replaces the desktop mouse arrow with a density-scaled circular dot while keeping mouse, trackpad, and touch input working cleanly alongside palm rejection.
 
 ## Architecture
 
-1. **IDC Overlay Module (`spen_idc_overlay-v1.0.0.zip`)**
-   - KernelSU / Magisk module that installs `sec_e-pen.idc` with `touch.deviceType = touchScreen`.
-   - Prevents the stylus from being classified as an external relative mouse (`AINPUT_SOURCE_MOUSE`), routing events directly to `StylusPointerController` and eliminating cursor flashes on hover entry and touch contact.
+1. **Companion Module (`spen_idc_overlay-v1.5.2.zip`, in `idc_module/`)**
+   - KernelSU / Magisk module that provides `sec_e-pen.idc` (`touch.deviceType = touchScreen`, `touch.orientationAware = 1`) across `/system`, `/vendor`, and `/product` IDC directories (including early bind-mounts in `customize.sh` and `post-fs-data.sh`).
+   - Prevents the stylus from being classified as a relative mouse, eliminating cursor flashes on hover entry and touch contact.
+   - Sets `persist.device_config.input_native_boot.palm_rejection_enabled = 0` so AOSP `UnwantedInteractionBlocker` does not conflict with kernel-level palm handling.
+   - On boot (`service.sh`), forces Novatek TSP to stay out of `PALM_SUPPORT_STYLUS` single-touch lockout (`set_note_mode,0`), enables `/sys/module/i2c_core/parameters/sec_ts_block_spen_mode`, and configures the kernel `/sys/module/input_core/parameters/sec_touch_*` palm/halo classifier thresholds.
 
-2. **LSPosed Module (`SPenCursorFix.apk`)**
+2. **LSPosed Module (`SPenCursorFix-v1.0.0-release.apk`, in `app/`)**
    - Hooks `InputManagerService.setPointerIcon` in `system_server`.
    - Replaces the generic pointer for the stylus with a customizable dot icon while respecting drawing canvas `TYPE_NULL` requests.
-   - Built with Jetpack Compose (Material 3 Expressive) with live in-app hover preview.
+   - Built with Jetpack Compose with live in-app hover preview.
+
+3. **Companion Kernel (Galaxy Tab S8 `gts8x`)**
+   - Required for the `sec_touch_*` and `sec_ts_block_spen_mode` kernel parameters and `sec_e-pen` axis resolution (`101`) configured by `spen_idc_overlay-v1.5.2.zip`.
 
 ## Installation
 
-1. Install `SPenCursorFix-v1.0.0-release.apk`.
-2. In LSPosed, enable the module and set the scope to **System Framework** (`android`).
-3. Flash `spen_idc_overlay-v1.0.0.zip` via KernelSU or Magisk.
-4. Reboot the device.
+1. Flash the companion kernel zip (`gts8x_A16_SUKISU_SuSFS-KPM_palmfix_*.zip`) in recovery or KernelSU/AnyKernel3.
+2. Flash `spen_idc_overlay-v1.5.2.zip` in KernelSU or Magisk Manager.
+3. Install `SPenCursorFix-v1.0.0-release.apk`, enable it in LSPosed with scope **System Framework** (`android`), and reboot.
 
 ## Configuration
 
-Settings can be changed from the app:
+Stylus hover dot settings can be changed from the app:
 
 | Setting | Default | Description |
 |---|---|---|
@@ -46,7 +50,6 @@ pwsh -File ./scripts/build.ps1
 ./scripts/build.sh
 ```
 
-Build outputs are saved to `out/`:
+Build outputs are placed in `out/` (gitignored; attach release artifacts to GitHub Releases):
 - `SPenCursorFix-v1.0.0-release.apk`
-- `spen_idc_overlay-v1.0.0.zip`
-- `SPenCursorFix-v1.0.0-Complete-Bundle.zip`
+- `spen_idc_overlay-v1.5.2.zip`

@@ -10,6 +10,7 @@ $OutDir = Join-Path $RootDir "out"
 $IdcDir = Join-Path $RootDir "idc_module"
 
 $Version = "1.0.0"
+$ModuleVersion = (Select-String -Path (Join-Path $IdcDir "module.prop") -Pattern "^version=(.+)$").Matches[0].Groups[1].Value.TrimStart("v")
 
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host "  Building S Pen Cursor Fix v$Version" -ForegroundColor Cyan
@@ -26,7 +27,7 @@ if (-not (Test-Path $GradleBat)) {
     Write-Error "gradlew.bat not found in $RootDir"
 }
 
-& cmd /c "$GradleBat assembleDebug assembleRelease"
+Push-Location $RootDir; & cmd /c "$GradleBat assembleDebug assembleRelease"; Pop-Location
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Gradle build failed with exit code $LASTEXITCODE"
 }
@@ -49,14 +50,10 @@ if (Test-Path $ReleaseApk) {
 
 # 3. Package KernelSU / Magisk IDC Overlay Module
 Write-Host "[+] Packaging KernelSU / Magisk IDC Module..." -ForegroundColor Green
-$IdcZip = Join-Path $OutDir "spen_idc_overlay-v$Version.zip"
+$IdcZip = Join-Path $OutDir "spen_idc_overlay-v$ModuleVersion.zip"
 if (Test-Path $IdcZip) { Remove-Item $IdcZip -Force }
 
-$FilesToZip = @(
-    (Join-Path $IdcDir "customize.sh"),
-    (Join-Path $IdcDir "module.prop"),
-    (Join-Path $IdcDir "system")
-)
+$FilesToZip = Get-ChildItem -Path $IdcDir | ForEach-Object { $_.FullName }
 
 Compress-Archive -Path $FilesToZip -DestinationPath $IdcZip -Force
 Write-Host "[+] Created IDC module: $IdcZip" -ForegroundColor Green
@@ -80,17 +77,15 @@ COMPONENTS:
      OneUI-style circular hover dot.
    - Provides an in-app Settings UI to adjust color, radius, and allowlist.
 
-2. spen_idc_overlay-v1.0.0.zip
-   - KernelSU / Magisk module that installs /system/usr/idc/sec_e-pen.idc
-     and /system/vendor/usr/idc/sec_e-pen.idc with touch.deviceType = touchScreen.
-   - Shifts pointer routing in Android 16 from MousePointerController to
-     native StylusPointerController, eliminating the initial hover entry and
-     touch-down desktop mouse arrow cursor flashes.
+2. spen_idc_overlay-v$ModuleVersion.zip
+   - KernelSU / Magisk module that configures sec_e-pen as touchScreen
+     (system/vendor/product IDC + bind mounts), keeps AOSP palm_rejection_enabled=0,
+     and tunes kernel Novatek/input palm rejection sysfs parameters at boot.
 
 INSTALLATION:
 1. Install SPenCursorFix-v1.0.0-release.apk (or debug).
 2. In LSPosed Manager, enable the module with scope: "System Framework" (android).
-3. In KernelSU or Magisk Manager, flash spen_idc_overlay-v1.0.0.zip.
+3. In KernelSU or Magisk Manager, flash spen_idc_overlay-v$ModuleVersion.zip (alongside the companion Tab S8 kernel).
 4. Reboot the tablet.
 ============================================================
 "@
@@ -124,3 +119,4 @@ Get-ChildItem -Path $OutDir -File | ForEach-Object {
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host "  Build Completed Successfully!" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
+
