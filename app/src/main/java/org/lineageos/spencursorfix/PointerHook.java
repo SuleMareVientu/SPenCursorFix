@@ -18,6 +18,14 @@ public class PointerHook extends XC_MethodHook {
     private static final String TAG = "[SPenCursorFix]";
     private static final String TARGET_DESC = "8d3a4578bc04c65b36fda3518c1104ce811ed68e";
 
+    private static final int TYPE_CUSTOM = -1;
+    private static final int TYPE_NULL = 0;
+    private static final int TYPE_HORIZONTAL_DOUBLE_ARROW = 1014;
+    private static final int TYPE_VERTICAL_DOUBLE_ARROW = 1015;
+    private static final int TYPE_TOP_RIGHT_DOUBLE_ARROW = 1016;
+    private static final int TYPE_TOP_LEFT_DOUBLE_ARROW = 1017;
+    private static final int TYPE_HANDWRITING = 1022;
+
     // Fast thread-safe cache: deviceId -> isPen
     private static final ConcurrentHashMap<Integer, Boolean> sIsPenCache = new ConcurrentHashMap<>();
     private static volatile boolean sReceiverRegistered = false;
@@ -94,9 +102,9 @@ public class PointerHook extends XC_MethodHook {
             PointerIcon originalIcon = (PointerIcon) param.args[0];
             int iconType = getIconType(originalIcon);
 
-            // CRITICAL: Respect explicit hide requests (e.g. drawing app canvas or video playback)
-            // PointerIconType.TYPE_NULL == 0
-            if (iconType == 0) {
+            // Preserve hidden canvas cursors, app custom brush rings, stylus handwriting
+            // indicators, and split-screen / window resize handles.
+            if (shouldPreserveIcon(iconType)) {
                 return;
             }
 
@@ -108,6 +116,21 @@ public class PointerHook extends XC_MethodHook {
 
         } catch (Throwable t) {
             XposedBridge.log(TAG + " Error in setPointerIcon hook: " + t.getMessage());
+        }
+    }
+
+    private static boolean shouldPreserveIcon(int iconType) {
+        switch (iconType) {
+            case TYPE_NULL:
+            case TYPE_CUSTOM:
+            case TYPE_HANDWRITING:
+            case TYPE_HORIZONTAL_DOUBLE_ARROW:
+            case TYPE_VERTICAL_DOUBLE_ARROW:
+            case TYPE_TOP_RIGHT_DOUBLE_ARROW:
+            case TYPE_TOP_LEFT_DOUBLE_ARROW:
+                return true;
+            default:
+                return false;
         }
     }
 

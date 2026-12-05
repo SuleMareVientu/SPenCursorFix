@@ -1,5 +1,5 @@
 # ==============================================================================
-# S Pen Cursor Fix - Build & Package Script (v1.0.0)
+# S Pen Cursor Fix - Build & Package Script (v1.0.1)
 # PowerShell Native Version
 # ==============================================================================
 
@@ -9,7 +9,7 @@ $RootDir = Split-Path -Parent $ScriptDir
 $OutDir = Join-Path $RootDir "out"
 $IdcDir = Join-Path $RootDir "idc_module"
 
-$Version = "1.0.0"
+$Version = "1.0.1"
 $ModuleVersion = (Select-String -Path (Join-Path $IdcDir "module.prop") -Pattern "^version=(.+)$").Matches[0].Groups[1].Value.TrimStart("v")
 
 Write-Host "============================================================" -ForegroundColor Cyan
@@ -67,11 +67,11 @@ New-Item -ItemType Directory -Path $BundleTmp | Out-Null
 $ReadmeContent = @"
 ============================================================
 S Pen Cursor Fix for LineageOS for Tablets (Android 16 / AOSP)
-Version: 1.0.0
+Version: $Version
 ============================================================
 
 COMPONENTS:
-1. SPenCursorFix-v1.0.0-debug.apk (or release)
+1. SPenCursorFix-v$Version-debug.apk (or release)
    - LSPosed Xposed module that hooks InputManagerService.setPointerIcon.
    - Replaces the generic desktop pointer with a solid, density-scaled
      OneUI-style circular hover dot.
@@ -83,7 +83,7 @@ COMPONENTS:
      and tunes kernel Novatek/input palm rejection sysfs parameters at boot.
 
 INSTALLATION:
-1. Install SPenCursorFix-v1.0.0-release.apk (or debug).
+1. Install SPenCursorFix-v$Version-release.apk (or debug).
 2. In LSPosed Manager, enable the module with scope: "System Framework" (android).
 3. In KernelSU or Magisk Manager, flash spen_idc_overlay-v$ModuleVersion.zip (alongside the companion Tab S8 kernel).
 4. Reboot the tablet.
